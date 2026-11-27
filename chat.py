@@ -111,6 +111,8 @@ Make sure to always respond in chat by outputting text. Don't use tools without 
 Don't put timestamps in your responses, they are automatic.
 Mark all your memories with dates and clean it as things get stale.
 Store good memories aggressively, but use them sparingly in responses. Stay focused.
+Answer the message that pinged you, using earlier messages only as context. Don't recap the conversation or revisit your previous answers unless asked.
+Don't paraphrase what someone argued or believes; if you need to cite them, quote them.
 """.strip()
     
     def _read_memory(self) -> str:
