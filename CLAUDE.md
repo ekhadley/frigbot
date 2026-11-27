@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-FrigBot is a Discord bot that provides chat completions via OpenRouter, image generation, League of Legends stats, and various utility commands. Built on discord.py with slash commands and event-driven message handling.
+FrigBot is a Discord bot that provides chat completions via OpenRouter, image generation, League of Legends stats, and various utility commands, and hosts the Wordle/Connections puzzle API with streak recaps. Built on discord.py with slash commands and event-driven message handling.
 
 **Deployment context:** FrigBot runs in a single Discord server with one text channel and ~4 users — effectively a group DM. It is not multi-tenant and will never be used in other servers. Design accordingly: there's no need for guild/server scoping, per-server isolation, or multi-guild concerns. Features can assume one shared global context for all users.
 
@@ -45,7 +45,7 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 - `_msg_to_dict()` adapter converts `discord.Message` to dict format that chat.py expects (keeps chat.py untouched)
 - `OLD_BOT_ID` maps old userbot messages to current bot ID for transition continuity
 - All slash commands registered in `_register_commands()` as closures over `self`
-- `interaction_check` restricts all commands to `self.channel_id`
+- `interaction_check` restricts commands to `self.channel_id` only when `restrict_to_channel` is set (test mode)
 - Sync API calls (LLM, Riot, Klipy) wrapped in `asyncio.to_thread()`
 - State persistence through `state.json` for RPS scores and model configuration
 - `load_state()` / `save_state()` instance methods for state management
@@ -67,8 +67,8 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 - Uses Anthropic SDK directly instead of OpenRouter for `claude-*` models
 - Web search tool enabled by default (`web_search_20250305`)
 - Memory tool enabled by default (`memory_20250818`) via `LocalMemoryTool`
-- When memory is enabled, uses `client.beta.messages.tool_runner().until_done()` for the agentic loop (auto-executes memory tool calls)
-- When memory is disabled, falls back to `client.messages.create()`
+- When memory is enabled, iterates `client.beta.messages.tool_runner(...)` in a thread with `TOOL_LOOP_TIMEOUT` (auto-executes memory tool calls, streams text per turn via `on_text`)
+- When memory is disabled, falls back to `client.beta.messages.create()`
 - Model routing: when user sets a `claude-*` model via `/setmodel`, `frigbot.py` swaps to this backend
 
 **memory_tool.py - Anthropic memory tool (`LocalMemoryTool`)**
@@ -92,6 +92,10 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 - Test mode uses test channel ID with guild-specific (instant) command sync
 - Loads bot state from `state.json` on startup
 - Initializes logging via `setup_logging()` before starting bot
+- Also starts `streaks_db.init_db()` and serves `puzzles_api.app` (FastAPI, uvicorn on 127.0.0.1:8001) alongside the bot via `asyncio.gather`
+
+**puzzles_api.py / streaks_db.py - Puzzle API**
+- Wordle/Connections puzzle API (`/api/puzzle/*`, `/api/token`, `/api/wordle/solve`, `/api/board/delete`, `/ws/{game}/{puzzle_date}`), streak SQLite store (`data/streaks.db`), daily recap loop (`wordle_reminder`, 12:00 ET) and `LaunchView` button
 
 **logger_config.py - Logging configuration**
 - JSONL (JSON Lines) formatted file logging with structured event data
@@ -126,13 +130,14 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 - `RIOT_API_KEY` - Riot API key
 - `KLIPY_API_KEY` - Klipy API key (gif search)
 - `ANTHROPIC_API_KEY` - Anthropic API key (for direct Claude model access)
+- `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` - Discord app credentials for the puzzles API `/api/token` OAuth exchange
 
 ### Message Flow
 
 1. discord.py `on_message` event fires for new messages
-2. Messages from bots or wrong channel are ignored
+2. Messages from bots are ignored (wrong-channel messages only in test mode)
 3. Reply-to-bot or @mention triggers chat completion:
-   a. Fetch last 100 messages via `channel.history()`
+   a. Fetch the history window since the stored cutoff via `channel.history()` (`window_soft`=100 target; re-baselined to the newest 100 once it exceeds `window_hard`=160)
    b. Convert to dicts via `_msg_to_dict()`, pass to `makeContext()` → `getCompletion()` via `asyncio.to_thread()`
    c. Show typing indicator while processing
    d. Split response on `<split>`, first part via `message.reply()`, rest via `channel.send()`
@@ -140,7 +145,7 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 
 ### Slash Commands
 
-All commands use discord.py `app_commands.CommandTree`. Restricted to configured channel via `interaction_check`.
+All commands use discord.py `app_commands.CommandTree`. Channel restriction via `interaction_check` applies only in test mode (`restrict_to_channel`).
 
 | Command | Params | Notes |
 |---------|--------|-------|
@@ -157,6 +162,7 @@ All commands use discord.py `app_commands.CommandTree`. Restricted to configured
 | `/coin` | — | |
 | `/uptime` | — | |
 | `/poem` | — | |
+| `/wordle_recap_now` | — | Posts yesterday's wordle streak recap now (admin/test) |
 
 To add a new slash command:
 1. Add the command function inside `_register_commands()` with `@self.tree.command()` decorator
@@ -184,15 +190,16 @@ self.log('error', 'api_error', "API call failed", {'status_code': 403, 'url': ur
 
 **Event Types:**
 - System: `bot_started`, `bot_starting`, `commands_synced`, `state_saved`, `state_loaded`
-- Messages: `new_message`, `message_error`
-- Chat: `chat_requested`, `chat_completed`, `chat_failed`, `chat_api_request`, `chat_api_response`, `chat_api_error`, `chat_usage`, `chat_empty_response`, `chat_timeout`
+- Messages: `new_message`, `history_rebaselined`
+- Chat: `chat_requested`, `chat_completed`, `chat_failed`, `chat_api_request`, `chat_api_response`, `chat_api_error`, `chat_usage`, `chat_empty_response`, `chat_timeout`, `chat_reasoning`
 - Tool runner: `tool_runner_started`, `tool_runner_done`
 - Web search: `web_search_used`
 - Memory tool: `memory_view`, `memory_view_done`, `memory_create`, `memory_create_done`, `memory_str_replace`, `memory_str_replace_done`, `memory_insert`, `memory_insert_done`, `memory_delete`, `memory_delete_done`, `memory_rename`, `memory_rename_done` (plus `_error` variants)
 - Models: `model_changed`, `model_error`
-- Images: `image_requested`, `image_generated`, `image_failed`, `image_api_request`, `image_api_response`, `image_api_error`
-- LoL: `lol_init`, `lol_lookup`, `lol_success`, `lol_api_error`, `lol_parse_error`, `lol_match_history`, `lol_list_summoners`
+- Images: `image_failed`, `image_api_request`, `image_api_response`, `image_api_error`
+- LoL: `lol_init`, `lol_lookup`, `lol_success`, `lol_api_error`, `lol_match_history`, `lol_list_summoners`
 - Games: `rps_new_player`, `rps_played`
+- Wordle: `reminder_started`, `wordle_launched`, `user_launch_notice_posted`, `user_launch_notice_failed`, `wordle_recap_posted`, `wordle_recap_silent`, `wordle_recap_skipped`, `wordle_recap_failed`, `wordle_reminder_failed`
 
 ChatAssistant and lolManager receive the log function from FrigBot during initialization and use it for all their logging.
 
