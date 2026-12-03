@@ -97,6 +97,12 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 **puzzles_api.py / streaks_db.py - Puzzle API**
 - Wordle/Connections puzzle API (`/api/puzzle/*`, `/api/token`, `/api/wordle/solve`, `/api/board/delete`, `/ws/{game}/{puzzle_date}`), streak SQLite store (`data/streaks.db`), daily recap loop (`wordle_reminder`, 12:00 ET) and `LaunchView` button
 
+**dashboard/ - Tailnet-only monitoring page**
+- `dashboard/app.py` is a small Flask app, separate from the bot, run on Vex by the user unit `frigbot-dashboard.service` on 127.0.0.1:8002 and published with `tailscale serve` at https://vex.tail8fb022.ts.net. No auth: only tailnet devices can reach it.
+- Shows `frigbot.service` status and uptime, a Logs tab (newest log file, lazy-loaded newest first via `/api/logs?offset=&limit=`, sidebar filters by event type) and a Memories tab (`/api/memories`, `/api/memories/<file>`, rendered with `marked.js` from CDN).
+- Page is `dashboard/templates/frigbot.html`, script `dashboard/static/js/frigbot.js`, styling `dashboard/static/css/theme.css` and `theme.js` (retro/brutalist toggle).
+- Restart the unit after pulling changes: `systemctl --user restart frigbot-dashboard`.
+
 **logger_config.py - Logging configuration**
 - JSONL (JSON Lines) formatted file logging with structured event data
 - Size-based log rotation at 50MB (`MAX_LOG_FILE_SIZE` constant)
