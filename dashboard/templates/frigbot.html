@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frigbot Status</title>
+    <link rel="icon" href="/static/favicon.png?v=2" type="image/png">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <script src="/static/js/theme.js"></script>
+    <style>
+        body { padding: 20px; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+        h1 { display: flex; align-items: center; gap: 10px; }
+        .log-container { flex: 1; height: calc(100% - 90px); overflow-y: auto; }
+        .tab-content { display: none; flex: 1; min-height: 0; }
+        .tab-content.active { display: flex; }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle"></button>
+    <div class="header">
+        <h1>
+            Frigbot Status:
+            <span class="status-indicator {% if systemd_is_active %}active{% else %}inactive{% endif %}"></span>
+        </h1>
+        {% if systemd_is_active and systemd_start_time %}
+        <div class="status-subhead">started at {{ systemd_start_time }} ({{ systemd_time_since }})</div>
+        {% endif %}
+    </div>
+    <div class="tab-bar">
+        <button class="tab active" data-tab="logs">Logs</button>
+        <button class="tab" data-tab="memories">Memories</button>
+    </div>
+    <div class="tab-content main-content active" id="tab-logs">
+        <div class="left-sidebar">
+            <div class="filter-section">
+                <h3>Search</h3>
+                <input type="text" id="search-input" class="search-box" placeholder="Filter logs...">
+            </div>
+
+            <div class="filter-section">
+                <h3>Log Levels</h3>
+                <label class="level-filter">
+                    <input type="checkbox" class="level-checkbox" data-level="info" checked>
+                    <span class="level-label log-level-info">INFO</span>
+                </label>
+                <label class="level-filter">
+                    <input type="checkbox" class="level-checkbox" data-level="debug" checked>
+                    <span class="level-label log-level-debug">DEBUG</span>
+                </label>
+                <label class="level-filter">
+                    <input type="checkbox" class="level-checkbox" data-level="warn" checked>
+                    <span class="level-label log-level-warn">WARN</span>
+                </label>
+                <label class="level-filter">
+                    <input type="checkbox" class="level-checkbox" data-level="error" checked>
+                    <span class="level-label log-level-error">ERROR</span>
+                </label>
+                <button class="btn" id="clear-filters" style="width: 100%; margin-top: 10px;">Clear Filters</button>
+            </div>
+
+            <div class="filter-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h3 style="margin-bottom: 0;">Event Types</h3>
+                    <button class="btn btn-sm" id="toggle-all-events">Deselect All</button>
+                </div>
+                <div id="event-checkboxes"></div>
+            </div>
+
+            <div class="filter-section">
+                <h3>Stats</h3>
+                <div class="stats-display">
+                    <span id="visible-count">Visible: 0</span>
+                    <span id="total-count">Total: 0</span>
+                </div>
+            </div>
+        </div>
+        <div class="log-container"></div>
+    </div>
+    <div class="tab-content" id="tab-memories">
+        <div class="memory-list"></div>
+        <div class="memory-content">
+            <div class="memory-placeholder">Select a memory file to view</div>
+        </div>
+    </div>
+    <!-- Message history popup -->
+    <div id="messages-modal" class="modal-overlay" style="display:none;">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">Message History</span>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="/static/js/frigbot.js"></script>
+</body>
+</html>
