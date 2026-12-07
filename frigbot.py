@@ -234,7 +234,7 @@ class FrigBot:
                 and isinstance(message.reference.resolved, discord.Message)
                 and message.reference.resolved.author == self.bot.user
             )
-            is_mention = self.bot.user.mentioned_in(message)
+            is_mention = self.bot.user in message.mentions
 
             if is_reply or is_mention:
                 self.log('info', 'chat_requested', "Chat completion requested", {
