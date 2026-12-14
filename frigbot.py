@@ -249,6 +249,9 @@ class FrigBot:
 
                 async def send_text(text):
                     nonlocal sent_first
+                    if text.strip() == "<ignore>":
+                        self.log('info', 'chat_ignored', "Model chose not to respond")
+                        return
                     parts = text.replace("\n\n", "\n").strip().split("<split>")
                     final_parts = []
                     for part in parts:

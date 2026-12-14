@@ -146,7 +146,7 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
    a. Fetch the history window since the stored cutoff via `channel.history()` (`window_soft`=100 target; re-baselined to the newest 100 once it exceeds `window_hard`=160)
    b. Convert to dicts via `_msg_to_dict()`, pass to `makeContext()` → `getCompletion()` via `asyncio.to_thread()`
    c. Show typing indicator while processing
-   d. Split response on `<split>`, first part via `message.reply()`, rest via `channel.send()`
+   d. If the response is exactly `<ignore>`, send nothing (logged as `chat_ignored`). Otherwise split on `<split>`, first part via `message.reply()`, rest via `channel.send()`
 4. 10% chance Easter egg: scrambled "itysl" → random gif
 
 ### Slash Commands
@@ -197,7 +197,7 @@ self.log('error', 'api_error', "API call failed", {'status_code': 403, 'url': ur
 **Event Types:**
 - System: `bot_started`, `bot_starting`, `commands_synced`, `state_saved`, `state_loaded`
 - Messages: `new_message`, `history_rebaselined`
-- Chat: `chat_requested`, `chat_completed`, `chat_failed`, `chat_api_request`, `chat_api_response`, `chat_api_error`, `chat_usage`, `chat_empty_response`, `chat_timeout`, `chat_reasoning`
+- Chat: `chat_requested`, `chat_completed`, `chat_failed`, `chat_api_request`, `chat_api_response`, `chat_api_error`, `chat_usage`, `chat_empty_response`, `chat_timeout`, `chat_reasoning`, `chat_ignored`
 - Tool runner: `tool_runner_started`, `tool_runner_done`
 - Web search: `web_search_used`
 - Memory tool: `memory_view`, `memory_view_done`, `memory_create`, `memory_create_done`, `memory_str_replace`, `memory_str_replace_done`, `memory_insert`, `memory_insert_done`, `memory_delete`, `memory_delete_done`, `memory_rename`, `memory_rename_done` (plus `_error` variants)
