@@ -135,7 +135,10 @@ class FrigBot:
             markers.append("[Message Contains Image]")
         if not all(is_image):
             markers.append("[Message Contains File]")
-        return " ".join([msg.content, *markers]).strip()
+        content = msg.content
+        for role in msg.role_mentions:
+            content = content.replace(role.mention, f"@{role.name}")
+        return " ".join([content, *markers]).strip()
 
     def _msg_to_dict(self, msg: discord.Message) -> dict:
         """Convert discord.Message to the dict format chat.py expects."""
@@ -221,7 +224,8 @@ class FrigBot:
         async def on_message(message: discord.Message):
             if message.author.bot or message.guild is None or message.guild.id != self.guild_id:
                 return
-            if self.restrict_to_channel and message.channel.id != self.channel_id:
+            in_test_thread = isinstance(message.channel, discord.Thread) and message.channel.parent_id == self.channel_id
+            if self.restrict_to_channel and message.channel.id != self.channel_id and not in_test_thread:
                 return
 
             self.log('info', 'new_message', "New message received", {
@@ -234,7 +238,9 @@ class FrigBot:
                 and isinstance(message.reference.resolved, discord.Message)
                 and message.reference.resolved.author == self.bot.user
             )
-            is_mention = self.bot.user in message.mentions
+            is_mention = self.bot.user in message.mentions or any(
+                role.tags and role.tags.bot_id == self.bot.user.id for role in message.role_mentions
+            )
 
             if is_reply or is_mention:
                 self.log('info', 'chat_requested', "Chat completion requested", {
