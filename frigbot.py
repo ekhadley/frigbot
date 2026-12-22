@@ -140,6 +140,16 @@ class FrigBot:
             content = content.replace(role.mention, f"@{role.name}")
         return " ".join([content, *markers]).strip()
 
+    @staticmethod
+    def _msg_images(msg: discord.Message) -> list[str]:
+        """URLs of a message's images: image attachments, plus the Discord-proxied preview of each link embed (gif links, image links, page thumbnails)."""
+        urls = [a.url for a in msg.attachments if (a.content_type or "").startswith("image/")]
+        for embed in msg.embeds:
+            preview = embed.image if embed.image.proxy_url else embed.thumbnail
+            if preview.proxy_url:
+                urls.append(preview.proxy_url)
+        return urls
+
     def _msg_to_dict(self, msg: discord.Message) -> dict:
         """Convert discord.Message to the dict format chat.py expects."""
         author_id = str(msg.author.id)
@@ -159,6 +169,7 @@ class FrigBot:
         return {
             'id': str(msg.id),
             'content': self._msg_content(msg),
+            'images': self._msg_images(msg),
             'timestamp': msg.created_at,
             'author': {
                 'id': author_id,

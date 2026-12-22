@@ -162,15 +162,20 @@ Don't paraphrase what someone argued or believes; if you need to cite them, quot
         local = msg['timestamp'].astimezone()
         return local.strftime("[%-I:%M %p %-m/%-d]")
 
+    def messageText(self, msg):
+        is_bot = msg['author']['id'] == self.bot_id
+        content = self.resolveMentions(msg) if is_bot else self.formatMessage(msg)
+        if TIMESTAMPS:
+            content = f"{self.formatTimestamp(msg)} {content}"
+        return content
+
     def makeContext(self, msgs: list[dict]) -> list[dict]:
         chronological = msgs[::-1]
         history = []
         for msg in chronological:
             is_bot = msg['author']['id'] == self.bot_id
             role = "assistant" if is_bot else "user"
-            content = self.resolveMentions(msg) if is_bot else self.formatMessage(msg)
-            if TIMESTAMPS:
-                content = f"{self.formatTimestamp(msg)} {content}"
+            content = self.messageText(msg)
 
             if history and history[-1]["role"] == role:
                 history[-1]["content"] += "\n" + content

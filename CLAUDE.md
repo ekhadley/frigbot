@@ -42,7 +42,7 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 **frigbot.py - Main bot class (`FrigBot`)**
 - Composition pattern: owns a `discord.Client` + `app_commands.CommandTree`
 - Event-driven: `on_ready` initializes the assistant and syncs slash commands, `on_message` handles chat completions
-- `_msg_to_dict()` adapter converts `discord.Message` to dict format that chat.py expects (keeps chat.py untouched)
+- `_msg_to_dict()` adapter converts `discord.Message` to dict format that chat.py expects. Its `images` field (from `_msg_images()`) lists the message's image attachment URLs plus the Discord-proxied preview URL of each embed (gif links, image links, page thumbnails)
 - `OLD_BOT_ID` maps old userbot messages to current bot ID for transition continuity
 - All slash commands registered in `_register_commands()` as closures over `self`
 - `interaction_check` restricts commands to `self.channel_id` only when `restrict_to_channel` is set (test mode)
@@ -63,7 +63,8 @@ The project uses `uv` for dependency management. Virtual environment is in `.ven
 - Receives log function from FrigBot for structured event logging
 
 **AnthropicChat.py - Anthropic direct API integration (`AnthropicChatAssistant`)**
-- Subclass of `ChatAssistant`, inherits context building (`makeContext`), `formatMessage`, `resolveMentions`
+- Subclass of `ChatAssistant`, inherits `messageText`, `formatMessage`, `resolveMentions`
+- Overrides `makeContext` to build content block lists: every image in a user message in the history window is sent as a URL `image` block after that message's text, so the model sees all images in the window. Bot messages keep text only (the API accepts images only in user turns). The OpenRouter backend ignores `images` and only sees the `[Message Contains Image]` marker
 - Uses Anthropic SDK directly instead of OpenRouter for `claude-*` models
 - Web search tool enabled by default (`web_search_20250305`)
 - Memory tool enabled by default (`memory_20250818`) via `LocalMemoryTool`

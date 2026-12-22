@@ -41,6 +41,29 @@ class AnthropicChatAssistant(ChatAssistant):
         self.log('info', 'model_changed', "Chat model changed", {'model': model_name, 'model_type': 'chat'})
         return True
 
+    def makeContext(self, msgs: list[dict]) -> list[dict]:
+        """Like ChatAssistant.makeContext, but content is a list of blocks so user messages can carry their images."""
+        history = []
+        for msg in msgs[::-1]:
+            is_bot = msg['author']['id'] == self.bot_id
+            role = "assistant" if is_bot else "user"
+            if not history or history[-1]["role"] != role:
+                history.append({"role": role, "content": []})
+            content = history[-1]["content"]
+            text = self.messageText(msg)
+            if content and content[-1]["type"] == "text":
+                content[-1]["text"] += "\n" + text
+            else:
+                content.append({"type": "text", "text": text})
+            if not is_bot:  # the API only accepts images in user turns
+                content += [{"type": "image", "source": {"type": "url", "url": url}} for url in msg['images']]
+
+        # API requires first message to be user role
+        if history and history[0]["role"] != "user":
+            history = history[1:]
+
+        return history
+
     def makeConversationHistory(self, chat_context: list[dict]) -> list[dict]:
         return chat_context
 
